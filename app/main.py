@@ -1,7 +1,7 @@
 import argparse
+import json
 import os
 import sys
-import json
 
 from openai import OpenAI
 
@@ -45,26 +45,50 @@ def main():
         }
     ]
 
-    chat = client.chat.completions.create(
-        model="anthropic/claude-haiku-4.5",
-        messages=[{"role": "user", "content": args.p}],
-        tools=tools
-    )
+    messages = [{"role": "user", "content": args.p}]
 
-    if not chat.choices or len(chat.choices) == 0:
-        raise RuntimeError("no choices in response")
+    while True:
+        chat = client.chat.completions.create(
+            model="anthropic/claude-haiku-4.5",
+            messages=messages,
+            tools=tools,
+        )
 
-    message = chat.choices[0].message
+        if not chat.choices or len(chat.choices) == 0:
+            raise RuntimeError("no choices in response")
 
-    if message.tool_calls:
-        tool_call = message.tool_calls[0]
-        name = tool_call.function.name
-        arguments = json.loads(tool_call.function.arguments)
-        result = execute_tool(name, arguments)
-        print(result, end="")
-    else:
-        print(message.content)
+        message = chat.choices[0].message
 
+        messages.append({
+            "role": "assistant",
+            "content": message.content,
+            "tool_calls": [
+                {
+                    "id": tc.id,
+                    "type": tc.type,
+                    "function": {
+                        "name": tc.function.name,
+                        "arguments": tc.function.arguments
+                    }
+                }
+                for tc in message.tool_calls
+            ] if message.tool_calls else None
+        })
+
+        if not message.tool_calls:
+            print(message.content)
+            break
+
+        for tool_call in message.tool_calls:
+            name = tool_call.function.name
+            arguments = json.loads(tool_call.function.arguments)
+            print(f"Executing tool: {name} with args: {arguments}", file=sys.stderr)
+            result = execute_tool(name, arguments)
+            messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.id,
+                "content": result
+            })
 
 if __name__ == "__main__":
     main()

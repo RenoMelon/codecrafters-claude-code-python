@@ -13,6 +13,12 @@ def execute_tool(name, arguments):
         file_path = arguments["file_path"]
         with open(file_path, "r") as f:
             return f.read()
+    if name == "write_file":
+        file_path = arguments["file_path"]
+        content = arguments["content"]
+        with open(file_path, "w") as f:
+            f.write(content)
+        return f"Successfully wrote to {file_path}"
     raise ValueError(f"Unknown tool: {name}")
 
 def main():
@@ -40,6 +46,27 @@ def main():
                         }
                     },
                     "required": ["file_path"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "write_file",
+                "description": "Write content to a file",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "file_path": {
+                            "type": "string",
+                            "description": "The path of the file to write to"
+                        },
+                        "content": {
+                            "type": "string",
+                            "description": "The content to write to the file"
+                        }
+                    },
+                    "required": ["file_path", "content"]
                 }
             }
         }
